@@ -1,0 +1,629 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="false">
+  <code><![CDATA[;; =====================================================================
+;;  Birds Swarm Simulation - Murmuration Burung Jalak (Agent-Based Model)
+;;  Aturan boids (separation, alignment, cohesion) dengan pilihan
+;;  interaksi METRIK (radius) atau TOPOLOGIS (k tetangga terdekat).
+;; =====================================================================
+
+breed [birds bird]
+
+birds-own [
+  flockmates         ;; agentset tetangga yang diperhatikan burung ini
+  nearest-neighbor   ;; burung terdekat (untuk separation dan metrik NND)
+  speed              ;; kecepatan individu (patch per tick)
+  cluster-id         ;; id kluster hasil compute-clusters
+]
+
+globals [
+  ;; metrik sesaat
+  polarization              ;; 0..1, keteraturan arah terbang
+  avg-nnd                   ;; rata-rata jarak ke tetangga terdekat
+  n-clusters                ;; jumlah kluster (komponen terhubung)
+  largest-cluster-fraction  ;; proporsi burung di kluster terbesar
+  largest-cluster-id
+  group-spread              ;; radius girasi kluster terbesar
+  ;; akumulator steady-state (tick >= warmup-ticks)
+  sum-polarization sum-nnd n-samples
+  sum-clusters sum-largest sum-spread n-cluster-samples
+  applied-boundary          ;; boundary-mode yang sedang aktif
+]
+
+;; ---------------------------------------------------------------------
+;; SETUP
+;; ---------------------------------------------------------------------
+
+to setup
+  clear-all
+  apply-boundary
+  set-default-shape birds "bird"
+  draw-sky
+  create-birds population [
+    setxy random-xcor random-ycor
+    set heading random-float 360
+    set speed base-speed * (0.9 + random-float 0.2)
+    set size 1.5
+    set color bird-color
+    set cluster-id -1
+    set flockmates no-turtles
+    set nearest-neighbor nobody
+  ]
+  ask birds [ find-flockmates ]
+  reset-metrics
+  update-metrics
+  compute-clusters
+  reset-ticks
+end
+
+to draw-sky
+  ;; gradasi langit senja: jingga di horizon, biru di atas
+  ask patches [
+    let t (pycor - min-pycor) / (max-pycor - min-pycor)
+    set pcolor (list (235 - 95 * t) (195 - 15 * t) (165 + 50 * t))
+  ]
+end
+
+to-report bird-color
+  report [25 25 35]
+end
+
+;; ---------------------------------------------------------------------
+;; GO
+;; ---------------------------------------------------------------------
+
+to go
+  if boundary-mode != applied-boundary [ apply-boundary ]
+  ask birds [ flock ]
+  ask birds [ move ]
+  update-metrics
+  if ticks mod 10 = 0 [ compute-clusters ]
+  accumulate-metrics
+  tick
+end
+
+to flock  ;; turtle procedure
+  find-flockmates
+  ifelse nearest-neighbor != nobody and distance nearest-neighbor < minimum-separation
+    [ separate ]
+    [ if any? flockmates [ align cohere ] ]
+  if noise > 0 [ rt random-normal 0 noise ]
+end
+
+;; ---------------------------------------------------------------------
+;; BATAS DUNIA (boundary-mode)
+;;   wrap   : dunia torus, keluar kiri muncul di kanan (langit "tak terbatas")
+;;   bounce : dunia berdinding, burung memantul saat menyentuh tepi
+;; ---------------------------------------------------------------------
+
+to apply-boundary
+  ;; wrap = dunia torus; bounce = dunia tertutup (jarak & tetangga tidak lewat tepi)
+  set-topology (boundary-mode = "wrap") (boundary-mode = "wrap")
+  set applied-boundary boundary-mode
+end
+
+to move  ;; turtle procedure
+  if boundary-mode = "bounce" [ bounce ]
+  fd speed
+end
+
+to bounce  ;; turtle procedure
+  let nx xcor + dx * speed
+  let ny ycor + dy * speed
+  if nx > max-pxcor or nx < min-pxcor [ set heading (- heading) ]
+  if ny > max-pycor or ny < min-pycor [ set heading (180 - heading) ]
+end
+
+to find-flockmates  ;; turtle procedure
+  let candidates other birds in-radius (max (list vision max-perception))
+  set nearest-neighbor min-one-of candidates [ distance myself ]
+  ifelse neighbor-mode = "topological"
+    ;; topologis: k tetangga terdekat, berapa pun jaraknya (dibatasi max-perception)
+    [ set flockmates min-n-of (min (list k-neighbors count candidates)) candidates [ distance myself ] ]
+    ;; metrik: semua burung dalam radius vision
+    [ set flockmates candidates with [ distance myself <= vision ] ]
+end
+
+;;; SEPARATION: menjauh dari posisi tetangga terdekat
+to separate  ;; turtle procedure
+  if distance nearest-neighbor > 0 [
+    turn-towards (towards nearest-neighbor + 180) max-separate-turn
+  ]
+end
+
+;;; ALIGNMENT: menyamakan arah dengan rata-rata arah flockmates
+to align  ;; turtle procedure
+  turn-towards average-flockmate-heading max-align-turn
+end
+
+to-report average-flockmate-heading  ;; turtle procedure
+  let x-component sum [ dx ] of flockmates
+  let y-component sum [ dy ] of flockmates
+  ifelse x-component = 0 and y-component = 0
+    [ report heading ]
+    [ report atan x-component y-component ]
+end
+
+;;; COHESION: berbelok ke arah pusat flockmates
+to cohere  ;; turtle procedure
+  let visible flockmates with [ distance myself > 0 ]
+  if any? visible [
+    let x-component mean [ sin (towards myself + 180) ] of visible
+    let y-component mean [ cos (towards myself + 180) ] of visible
+    if x-component != 0 or y-component != 0 [
+      turn-towards (atan x-component y-component) max-cohere-turn
+    ]
+  ]
+end
+
+;;; helper belok
+to turn-towards [ new-heading max-turn ]  ;; turtle procedure
+  turn-at-most (subtract-headings new-heading heading) max-turn
+end
+
+to turn-at-most [ turn max-turn ]  ;; turtle procedure
+  ifelse abs turn > max-turn
+    [ ifelse turn > 0 [ rt max-turn ] [ lt max-turn ] ]
+    [ rt turn ]
+end
+
+;; ---------------------------------------------------------------------
+;; METRIK
+;; ---------------------------------------------------------------------
+
+to update-metrics
+  ifelse any? birds [
+    set polarization sqrt ((mean [ dx ] of birds) ^ 2 + (mean [ dy ] of birds) ^ 2)
+    let paired birds with [ nearest-neighbor != nobody ]
+    set avg-nnd ifelse-value (any? paired) [ mean [ distance nearest-neighbor ] of paired ] [ 0 ]
+  ] [
+    set polarization 0
+    set avg-nnd 0
+  ]
+end
+
+;; Kluster = komponen terhubung: dua burung terhubung bila jaraknya <= cluster-radius.
+;; Dihitung dengan BFS. Burung yang menyendiri dihitung sebagai kluster berukuran 1.
+to compute-clusters
+  ask birds [ set cluster-id -1 ]
+  let sizes []
+  let cid 0
+  ask birds [
+    if cluster-id = -1 [
+      set cluster-id cid
+      let frontier (turtle-set self)
+      let cluster-size 1
+      while [ any? frontier ] [
+        let next-frontier no-turtles
+        ask frontier [
+          let fresh other birds in-radius cluster-radius with [ cluster-id = -1 ]
+          ask fresh [ set cluster-id cid ]
+          set next-frontier (turtle-set next-frontier fresh)
+        ]
+        set cluster-size cluster-size + count next-frontier
+        set frontier next-frontier
+      ]
+      set sizes lput cluster-size sizes
+      set cid cid + 1
+    ]
+  ]
+  set n-clusters length sizes
+  ifelse n-clusters > 0 [
+    let biggest max sizes
+    set largest-cluster-id position biggest sizes
+    set largest-cluster-fraction biggest / count birds
+    set group-spread spread-of birds with [ cluster-id = largest-cluster-id ]
+  ] [
+    set largest-cluster-id -1
+    set largest-cluster-fraction 0
+    set group-spread 0
+  ]
+  recolor-birds
+end
+
+to recolor-birds
+  ifelse color-by-cluster? [
+    ;; kluster terbesar tetap gelap, kluster lain diberi warna berbeda
+    ask birds [
+      set color ifelse-value (cluster-id = largest-cluster-id)
+        [ bird-color ]
+        [ item (cluster-id mod length base-colors) base-colors ]
+    ]
+  ] [
+    ask birds [ set color bird-color ]
+  ]
+end
+
+;; radius girasi sebuah kelompok, memperhitungkan dunia torus
+to-report spread-of [ group ]
+  if count group < 2 [ report 0 ]
+  if boundary-mode != "wrap" [
+    let gx mean [ xcor ] of group
+    let gy mean [ ycor ] of group
+    report sqrt mean [ (distancexy gx gy) ^ 2 ] of group
+  ]
+  let cx circular-mean [ xcor ] of group (min-pxcor - 0.5) world-width
+  let cy circular-mean [ ycor ] of group (min-pycor - 0.5) world-height
+  report sqrt mean [ (distancexy cx cy) ^ 2 ] of group
+end
+
+;; rata-rata melingkar untuk koordinat yang "membungkus" (wrap)
+to-report circular-mean [ values lo span ]
+  let angles map [ v -> 360 * (v - lo) / span ] values
+  let s mean map [ a -> sin a ] angles
+  let c mean map [ a -> cos a ] angles
+  if s = 0 and c = 0 [ report lo + span / 2 ]
+  report lo + span * (atan s c) / 360
+end
+
+to accumulate-metrics
+  if ticks >= warmup-ticks [
+    set sum-polarization sum-polarization + polarization
+    set sum-nnd sum-nnd + avg-nnd
+    set n-samples n-samples + 1
+    if ticks mod 10 = 0 [
+      set sum-clusters sum-clusters + n-clusters
+      set sum-largest sum-largest + largest-cluster-fraction
+      set sum-spread sum-spread + group-spread
+      set n-cluster-samples n-cluster-samples + 1
+    ]
+  ]
+end
+
+to reset-metrics
+  set sum-polarization 0
+  set sum-nnd 0
+  set n-samples 0
+  set sum-clusters 0
+  set sum-largest 0
+  set sum-spread 0
+  set n-cluster-samples 0
+end
+
+;; rata-rata steady-state (dipakai BehaviorSpace). Sebelum warm-up selesai,
+;; reporter ini mengembalikan nilai sesaat.
+to-report mean-polarization
+  report ifelse-value (n-samples > 0) [ sum-polarization / n-samples ] [ polarization ]
+end
+
+to-report mean-nnd
+  report ifelse-value (n-samples > 0) [ sum-nnd / n-samples ] [ avg-nnd ]
+end
+
+to-report mean-clusters
+  report ifelse-value (n-cluster-samples > 0) [ sum-clusters / n-cluster-samples ] [ n-clusters ]
+end
+
+to-report mean-largest-frac
+  report ifelse-value (n-cluster-samples > 0) [ sum-largest / n-cluster-samples ] [ largest-cluster-fraction ]
+end
+
+to-report mean-spread
+  report ifelse-value (n-cluster-samples > 0) [ sum-spread / n-cluster-samples ] [ group-spread ]
+end]]></code>
+  <widgets>
+    <view x="410" wrappingAllowedX="false" y="10" frameRate="30.0" minPycor="-40" height="535" showTickCounter="true" patchSize="6.6" fontSize="10" wrappingAllowedY="false" width="799" tickCounterLabel="ticks" maxPycor="40" updateMode="1" maxPxcor="60" minPxcor="-60"></view>
+    <button x="5" actionKey="S" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" display="setup" width="63" sizeVersion="0">setup</button>
+    <button x="71" actionKey="G" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" display="go" width="63" sizeVersion="0">go</button>
+    <button x="137" y="10" height="40" disableUntilTicks="true" forever="false" kind="Observer" display="go-once" width="63" sizeVersion="0">go</button>
+    <button x="5" y="55" height="40" disableUntilTicks="false" forever="false" kind="Observer" display="reset-metrics" width="195" sizeVersion="0">reset-metrics
+clear-all-plots</button>
+    <switch x="5" y="100" height="40" on="false" variable="color-by-cluster?" display="color-by-cluster?" width="195" sizeVersion="0"></switch>
+    <note x="8" y="148" backgroundDark="0" fontSize="12" width="190" markdown="false" height="18" textColorDark="-1" textColorLight="-16777216" backgroundLight="0"><![CDATA[Populasi & interaksi]]></note>
+    <slider x="5" step="10" y="168" max="1000" display="population" height="50" min="50" direction="Horizontal" default="400.0" variable="population" units="burung" width="195" sizeVersion="0"></slider>
+    <chooser x="5" y="223" height="55" variable="neighbor-mode" current="0" display="neighbor-mode" width="195" sizeVersion="0">
+      <choice type="string" value="metric"></choice>
+      <choice type="string" value="topological"></choice>
+    </chooser>
+    <slider x="5" step="1" y="283" max="20" display="k-neighbors" height="50" min="1" direction="Horizontal" default="7.0" variable="k-neighbors" width="195" sizeVersion="0"></slider>
+    <slider x="5" step="0.5" y="338" max="15" display="vision" height="50" min="1" direction="Horizontal" default="5.0" variable="vision" units="patch" width="195" sizeVersion="0"></slider>
+    <slider x="5" step="1" y="393" max="30" display="max-perception" height="50" min="1" direction="Horizontal" default="10.0" variable="max-perception" units="patch" width="195" sizeVersion="0"></slider>
+    <note x="8" y="451" backgroundDark="0" fontSize="12" width="190" markdown="false" height="18" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Batas dunia</note>
+    <chooser x="5" y="471" height="55" variable="boundary-mode" current="1" display="boundary-mode" width="195" sizeVersion="0">
+      <choice type="string" value="wrap"></choice>
+      <choice type="string" value="bounce"></choice>
+    </chooser>
+    <note x="208" y="10" backgroundDark="0" fontSize="12" width="190" markdown="false" height="18" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Aturan gerak (boids)</note>
+    <slider x="205" step="0.25" y="30" max="3" display="minimum-separation" height="50" min="0.25" direction="Horizontal" default="1.0" variable="minimum-separation" units="patch" width="195" sizeVersion="0"></slider>
+    <slider x="205" step="0.25" y="85" max="20" display="max-align-turn" height="50" min="0" direction="Horizontal" default="5.0" variable="max-align-turn" units="derajat" width="195" sizeVersion="0"></slider>
+    <slider x="205" step="0.25" y="140" max="20" display="max-cohere-turn" height="50" min="0" direction="Horizontal" default="3.0" variable="max-cohere-turn" units="derajat" width="195" sizeVersion="0"></slider>
+    <slider x="205" step="0.25" y="195" max="20" display="max-separate-turn" height="50" min="0" direction="Horizontal" default="1.5" variable="max-separate-turn" units="derajat" width="195" sizeVersion="0"></slider>
+    <slider x="205" step="0.5" y="250" max="30" display="noise" height="50" min="0" direction="Horizontal" default="2.0" variable="noise" units="derajat" width="195" sizeVersion="0"></slider>
+    <slider x="205" step="0.1" y="305" max="2" display="base-speed" height="50" min="0.1" direction="Horizontal" default="0.8" variable="base-speed" units="patch/tick" width="195" sizeVersion="0"></slider>
+    <note x="208" y="363" backgroundDark="0" fontSize="12" width="190" markdown="false" height="18" textColorDark="-1" textColorLight="-16777216" backgroundLight="0">Analisis</note>
+    <slider x="205" step="0.5" y="383" max="10" display="cluster-radius" height="50" min="1" direction="Horizontal" default="3.0" variable="cluster-radius" units="patch" width="195" sizeVersion="0"></slider>
+    <slider x="205" step="100" y="438" max="3000" display="warmup-ticks" height="50" min="0" direction="Horizontal" default="1000.0" variable="warmup-ticks" width="195" sizeVersion="0"></slider>
+    <monitor x="410" precision="3" y="551" height="60" fontSize="11" display="polarisasi" width="157" sizeVersion="0">polarization</monitor>
+    <monitor x="570" precision="3" y="551" height="60" fontSize="11" display="rata-rata NND" width="157" sizeVersion="0">avg-nnd</monitor>
+    <monitor x="730" precision="0" y="551" height="60" fontSize="11" display="jumlah kluster" width="157" sizeVersion="0">n-clusters</monitor>
+    <monitor x="890" precision="3" y="551" height="60" fontSize="11" display="frac terbesar" width="157" sizeVersion="0">largest-cluster-fraction</monitor>
+    <monitor x="1050" precision="2" y="551" height="60" fontSize="11" display="sebaran (Rg)" width="159" sizeVersion="0">group-spread</monitor>
+    <monitor x="410" precision="3" y="614" height="60" fontSize="11" display="mean polarisasi" width="157" sizeVersion="0">mean-polarization</monitor>
+    <monitor x="570" precision="3" y="614" height="60" fontSize="11" display="mean NND" width="157" sizeVersion="0">mean-nnd</monitor>
+    <monitor x="730" precision="2" y="614" height="60" fontSize="11" display="mean kluster" width="157" sizeVersion="0">mean-clusters</monitor>
+    <monitor x="890" precision="3" y="614" height="60" fontSize="11" display="mean frac terbesar" width="157" sizeVersion="0">mean-largest-frac</monitor>
+    <monitor x="1050" precision="2" y="614" height="60" fontSize="11" display="mean Rg" width="159" sizeVersion="0">mean-spread</monitor>
+    <plot x="1217" autoPlotX="true" yMax="1.0" autoPlotY="true" yAxis="polarisasi" y="10" xMin="0.0" height="165" legend="false" xMax="100.0" yMin="0.0" xAxis="tick" display="Polarisasi" width="233" sizeVersion="0">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="polarisasi" color="-16777216" legend="true">
+        <setup></setup>
+        <update>plot polarization</update>
+      </pen>
+    </plot>
+    <plot x="1217" autoPlotX="true" yMax="2.0" autoPlotY="true" yAxis="NND" y="178" xMin="0.0" height="165" legend="false" xMax="100.0" yMin="0.0" xAxis="tick" display="Rata-rata NND" width="233" sizeVersion="0">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="nnd" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plot avg-nnd</update>
+      </pen>
+    </plot>
+    <plot x="1217" autoPlotX="true" yMax="10.0" autoPlotY="true" yAxis="kluster" y="346" xMin="0.0" height="165" legend="false" xMax="100.0" yMin="0.0" xAxis="tick" display="Jumlah kluster" width="233" sizeVersion="0">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="kluster" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plot n-clusters</update>
+      </pen>
+    </plot>
+    <plot x="1217" autoPlotX="true" yMax="1.0" autoPlotY="true" yAxis="fraksi" y="514" xMin="0.0" height="165" legend="false" xMax="100.0" yMin="0.0" xAxis="tick" display="Fraksi kluster terbesar" width="233" sizeVersion="0">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="terbesar" color="-10899396" legend="true">
+        <setup></setup>
+        <update>plot largest-cluster-fraction</update>
+      </pen>
+    </plot>
+  </widgets>
+  <info><![CDATA[## APA INI?
+
+Model berbasis agen (Agent-Based Model) tentang **murmuration burung jalak**, yaitu ribuan burung yang terbang sebagai satu gumpalan yang terus berubah bentuk, terpecah, lalu bergabung lagi. Tidak ada pemimpin. Pola global muncul (*emergence*) hanya dari aturan lokal tiap burung.
+
+Model ini mengikuti aturan boids (Reynolds, 1987) dan menambahkan pilihan **interaksi topologis**. Pada mode ini setiap burung hanya memperhatikan k tetangga terdekat (sekitar 6-7 pada jalak menurut Ballerini et al., 2008), bukan semua burung dalam radius tertentu.
+
+## CARA KERJA
+
+Setiap tick, setiap burung melakukan langkah berikut:
+
+1. **Mencari flockmates**
+   - `metric`: semua burung dalam radius `vision`.
+   - `topological`: `k-neighbors` burung terdekat dalam jangkauan `max-perception`.
+2. **Separation**: jika tetangga terdekat lebih dekat dari `minimum-separation`, burung berbelok menjauhinya (paling banyak `max-separate-turn` derajat).
+3. Jika tidak terlalu dekat dengan tetangga:
+   - **Alignment**: burung berbelok menuju rata-rata arah flockmates (paling banyak `max-align-turn` derajat).
+   - **Cohesion**: burung berbelok menuju pusat flockmates (paling banyak `max-cohere-turn` derajat).
+4. **Noise**: arah terbang diberi gangguan acak `random-normal 0 noise`.
+5. Burung bergerak maju sejauh `speed`.
+
+Perilaku di tepi dunia diatur oleh `boundary-mode`:
+
+- `wrap`: dunia berbentuk torus. Burung yang keluar di satu sisi masuk lagi dari sisi seberang, sehingga langit seolah tak terbatas. Mode ini dipakai di semua eksperimen BehaviorSpace.
+- `bounce`: dunia berdinding. Jika langkah berikutnya akan melewati tepi, burung memantul (arahnya dicerminkan). Pada mode ini jarak dan tetangga juga tidak dihitung melewati tepi.
+
+## METRIK
+
+- **Polarisasi**: |rata-rata vektor arah satuan|. Nilai 0 berarti arah acak, nilai 1 berarti semua burung searah.
+- **Rata-rata NND**: rata-rata jarak setiap burung ke tetangga terdekatnya.
+- **Jumlah kluster**: jumlah komponen terhubung, dengan dua burung dianggap terhubung bila jaraknya â‰¤ `cluster-radius`. Dihitung setiap 10 tick.
+- **Fraksi kluster terbesar**: proporsi burung yang berada di kluster terbesar.
+- **Sebaran (Rg)**: radius girasi kluster terbesar.
+- Nilai `mean-*`: rata-rata setiap metrik sejak `ticks >= warmup-ticks`. Nilai inilah yang dipakai di BehaviorSpace.
+
+## CARA MENGGUNAKAN
+
+1. Tekan **setup**, lalu **go**.
+2. Ubah slider saat simulasi berjalan untuk melihat efeknya, misalnya menaikkan `noise` atau mengganti `neighbor-mode`.
+3. Nyalakan `color-by-cluster?` untuk melihat kelompok-kelompok yang terpisah. Kluster terbesar tetap berwarna gelap.
+4. **reset-metrics** mengosongkan akumulator rata-rata dan plot.
+
+## HAL YANG PERLU DIAMATI
+
+- Dari posisi acak, burung membentuk kawanan dan polarisasi naik mendekati 1.
+- Kawanan berubah bentuk, terpecah, dan bergabung lagi, mirip video murmuration.
+- Saat `noise` dinaikkan, polarisasi turun dan jumlah kluster naik (transisi fase teratur â†’ acak).
+
+## EKSPERIMEN (Tools â†’ BehaviorSpace)
+
+- `uji-cepat`: satu run singkat untuk memastikan semuanya berjalan.
+- `noise-sweep`: noise 0-30 untuk mode metric dan topological.
+- `density-robustness`: populasi 100-1000 untuk mode metric dan topological.
+- `k-sweep`: k-neighbors 1-15 dalam mode topological.
+
+## REFERENSI
+
+- Reynolds, C. W. (1987). Flocks, herds and schools: A distributed behavioral model. *SIGGRAPH '87*.
+- Ballerini, M. et al. (2008). Interaction ruling animal collective behavior depends on topological rather than metric distance. *PNAS* 105(4).
+- Vicsek, T. et al. (1995). Novel type of phase transition in a system of self-driven particles. *PRL* 75(6).
+- Wilensky, U. (1998). NetLogo Flocking model. CCL, Northwestern University.]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="bird" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="30"></point>
+        <point x="180" y="90"></point>
+        <point x="285" y="165"></point>
+        <point x="180" y="135"></point>
+        <point x="165" y="225"></point>
+        <point x="195" y="270"></point>
+        <point x="150" y="255"></point>
+        <point x="105" y="270"></point>
+        <point x="135" y="225"></point>
+        <point x="120" y="135"></point>
+        <point x="15" y="165"></point>
+        <point x="120" y="90"></point>
+      </polygon>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup
+repeat 300 [ go ]</previewCommands>
+  <experiments>
+    <experiment name="uji-cepat" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="300">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>mean-polarization</metric>
+        <metric>mean-nnd</metric>
+        <metric>mean-clusters</metric>
+        <metric>mean-largest-frac</metric>
+        <metric>mean-spread</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="warmup-ticks">
+          <value value="200"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="neighbor-mode">
+          <value value="&quot;metric&quot;"></value>
+          <value value="&quot;topological&quot;"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="population">
+          <value value="400"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="boundary-mode">
+          <value value="&quot;wrap&quot;"></value>
+          <value value="&quot;bounce&quot;"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="noise-sweep" repetitions="10" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="1500">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>mean-polarization</metric>
+        <metric>mean-nnd</metric>
+        <metric>mean-clusters</metric>
+        <metric>mean-largest-frac</metric>
+        <metric>mean-spread</metric>
+      </metrics>
+      <constants>
+        <steppedValueSet variable="noise" first="0" step="2" last="30"></steppedValueSet>
+        <enumeratedValueSet variable="neighbor-mode">
+          <value value="&quot;metric&quot;"></value>
+          <value value="&quot;topological&quot;"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="population">
+          <value value="400"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="k-neighbors">
+          <value value="7"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision">
+          <value value="5"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="max-perception">
+          <value value="10"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="warmup-ticks">
+          <value value="1000"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="boundary-mode">
+          <value value="&quot;wrap&quot;"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="density-robustness" repetitions="10" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="1500">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>mean-polarization</metric>
+        <metric>mean-nnd</metric>
+        <metric>mean-clusters</metric>
+        <metric>mean-largest-frac</metric>
+        <metric>mean-spread</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="population">
+          <value value="100"></value>
+          <value value="200"></value>
+          <value value="400"></value>
+          <value value="700"></value>
+          <value value="1000"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="neighbor-mode">
+          <value value="&quot;metric&quot;"></value>
+          <value value="&quot;topological&quot;"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="noise">
+          <value value="2"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="k-neighbors">
+          <value value="7"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="vision">
+          <value value="5"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="max-perception">
+          <value value="10"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="warmup-ticks">
+          <value value="1000"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="boundary-mode">
+          <value value="&quot;wrap&quot;"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="k-sweep" repetitions="10" sequentialRunOrder="true" runMetricsEveryStep="false" timeLimit="1500">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>mean-polarization</metric>
+        <metric>mean-nnd</metric>
+        <metric>mean-clusters</metric>
+        <metric>mean-largest-frac</metric>
+        <metric>mean-spread</metric>
+      </metrics>
+      <constants>
+        <steppedValueSet variable="k-neighbors" first="1" step="1" last="15"></steppedValueSet>
+        <enumeratedValueSet variable="neighbor-mode">
+          <value value="&quot;topological&quot;"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="population">
+          <value value="400"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="noise">
+          <value value="2"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="max-perception">
+          <value value="10"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="warmup-ticks">
+          <value value="1000"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="boundary-mode">
+          <value value="&quot;wrap&quot;"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+  </experiments>
+</model>
