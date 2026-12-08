@@ -1,0 +1,484 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\usepackage{tgheros}
+\renewcommand{\familydefault}{\sfdefault}
+
+\usepackage[top=2.1cm,bottom=2.1cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[many,listings]{tcolorbox}
+\usetikzlibrary{positioning,shapes.geometric}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\arraystretch}{1.15}
+
+\definecolor{codeheader}{HTML}{B7B7B7}
+\definecolor{codebg}{HTML}{F9F9F9}
+\definecolor{codeframe}{HTML}{333333}
+\definecolor{nlcomment}{HTML}{556B2F}
+\definecolor{nlkeyword}{HTML}{003399}
+\definecolor{nlstring}{HTML}{8B0000}
+\definecolor{calloutbg}{HTML}{F2F5F9}
+\definecolor{calloutframe}{HTML}{2B4C7E}
+
+\lstdefinelanguage{NetLogo}{
+  morekeywords={breed,to,to-report,end,let,set,if,ifelse,ifelse-value,ask,while,repeat,report,clear-all,reset-ticks,tick,create-birds,other,with,in-radius,min-one-of,min-n-of,mean,sum,count,length,position,item,lput,map,sqrt,sin,cos,atan,abs,min,max,mod,and,or,not,nobody,no-turtles,patches,birds,ticks,fd,rt,lt,setxy,distance,distancexy,towards,subtract-headings,random-float,random-normal,random-xcor,random-ycor,set-default-shape,set-topology,turtle-set,any?,base-colors,world-width,world-height,min-pxcor,max-pxcor,min-pycor,max-pycor,pxcor,pycor,pcolor,xcor,ycor,dx,dy,heading,size,color,list},
+  sensitive=true,
+  morecomment=[l]{;},
+  morestring=[b]"
+}
+
+\lstdefinestyle{nlsnippet}{
+  language=NetLogo,
+  basicstyle=\ttfamily\fontsize{8.5}{10.5}\selectfont,
+  keywordstyle=\bfseries\color{nlkeyword},
+  commentstyle=\color{nlcomment},
+  stringstyle=\color{nlstring},
+  breaklines=true,
+  breakatwhitespace=false,
+  postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+  showstringspaces=false,
+  tabsize=2,
+  columns=flexible,
+  keepspaces=true,
+  aboveskip=0pt,
+  belowskip=0pt
+}
+
+\newtcblisting{snippet}[1]{
+  breakable,
+  enhanced,
+  sharp corners,
+  boxrule=0.7pt,
+  titlerule=0.7pt,
+  colframe=codeframe,
+  colback=codebg,
+  colbacktitle=codeheader,
+  coltitle=black,
+  fonttitle=\bfseries\footnotesize,
+  title={#1},
+  toptitle=3.5pt,
+  bottomtitle=3.5pt,
+  lefttitle=6pt,
+  righttitle=6pt,
+  top=4pt,
+  bottom=4pt,
+  left=6pt,
+  right=6pt,
+  before skip=5pt,
+  after skip=6pt,
+  listing only,
+  listing options={style=nlsnippet}
+}
+
+\newtcolorbox{demobox}[1]{
+  breakable,
+  enhanced,
+  sharp corners,
+  boxrule=0.7pt,
+  leftrule=3pt,
+  colframe=calloutframe,
+  colback=calloutbg,
+  colbacktitle=calloutframe,
+  coltitle=white,
+  fonttitle=\bfseries\small,
+  title={#1},
+  top=4pt,
+  bottom=4pt,
+  left=8pt,
+  right=8pt,
+  before skip=5pt,
+  after skip=6pt
+}
+
+\begin{document}
+
+% =====================================================================
+% COVER
+% =====================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+
+\vspace*{0.8cm}
+{\fontsize{16}{21}\selectfont\textbf{Tugas Besar 2 IF4021 Pemodelan dan Simulasi}\par}
+\vspace{0.25cm}
+{\fontsize{15}{20}\selectfont\textbf{Panduan Teknis Implementasi Kode dan Demonstrasi}\par}
+\vspace{0.15cm}
+{\fontsize{13}{18}\selectfont\textbf{Model \textit{Birds Swarm} di NetLogo (\texttt{birds-swarm.nlogox})}\par}
+
+\vspace{2.0cm}
+\includegraphics[width=3.8cm]{figure/logo-itb.png}
+
+\vspace{2.2cm}
+{\normalsize Disusun oleh:\par}
+\vspace{0.6cm}
+\begin{tabular}{l@{\hspace{1.8cm}}l}
+Joel Hotlan Haris Siahaan & 13523025 \\[0.25cm]
+Ivant Samuel Silaban & 13523129 \\
+\end{tabular}
+
+\vfill
+{\fontsize{12}{17}\selectfont\textbf{PROGRAM STUDI TEKNIK INFORMATIKA}\par}
+{\fontsize{12}{17}\selectfont\textbf{SEKOLAH TEKNIK ELEKTRO DAN INFORMATIKA}\par}
+{\fontsize{12}{17}\selectfont\textbf{INSTITUT TEKNOLOGI BANDUNG}\par}
+{\fontsize{12}{17}\selectfont\textbf{JL. GANESA 10, BANDUNG 40132}\par}
+{\fontsize{12}{17}\selectfont\textbf{2026}\par}
+\vspace*{0.5cm}
+
+\end{titlepage}
+
+\setcounter{page}{2}
+
+% =====================================================================
+% BAGIAN 1: ALUR SIMULASI SECARA HIGH-LEVEL
+% =====================================================================
+\section{Alur Simulasi Secara High-Level}
+
+Secara garis besar, simulasi \texttt{birds-swarm.nlogox} bekerja melalui dua tahap: inisialisasi sekali jalan (\texttt{setup}) untuk membentuk kondisi awal acak pada \textit{tick} ke-0, lalu pengulangan siklus per \textit{tick} (\texttt{go}) yang memisahkan pengambilan keputusan arah dari perpindahan posisi agen. Pemisahan tersebut membuat interaksi lokal antarburung berlangsung serentak sebelum metrik kolektif dihitung pada akhir setiap langkah waktu.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.42cm and 0.6cm,
+  >=latex,
+  every node/.style={font=\sffamily\footnotesize},
+  proc/.style={rectangle, draw=calloutframe, fill=calloutbg, thick, rounded corners=2pt, align=center, text width=10.2cm, inner sep=5pt},
+  subproc/.style={rectangle, draw=codeframe, fill=white, semithick, align=center, text width=4.75cm, inner sep=4.5pt},
+  dec/.style={rectangle, draw=calloutframe, fill=white, thick, dashed, align=center, text width=10.2cm, inner sep=5pt}
+]
+  \node[proc] (setup) {\textbf{1. Inisialisasi (\texttt{setup})}\\Atur topologi ruang, gambar gradasi langit, tebar \texttt{population} burung secara acak,\\hitung tetangga \& metrik awal, lalu set \texttt{ticks = 0}.};
+
+  \node[proc, below=0.52cm of setup] (topcheck) {\textbf{2. Sinkronisasi Batas Dunia (\texttt{go})}\\Periksa apakah \texttt{boundary-mode} berubah; jika ya, perbarui \texttt{set-topology} (\texttt{wrap} vs \texttt{bounce}).};
+
+  \node[dec, below=0.42cm of topcheck] (flock) {\textbf{3. Fase Keputusan Serentak (\texttt{ask birds [ flock ]})}\\Cari \texttt{flockmates} (\texttt{metric} radius \texttt{vision} atau \texttt{topological} $k$ terdekat).\\Jika jarak tetangga terdekat $< \texttt{minimum-separation}$: jalankan \texttt{separate};\\jika aman: jalankan \texttt{align} + \texttt{cohere}; lalu tambahkan gangguan acak \texttt{noise}.};
+
+  \node[proc, below=0.42cm of flock] (move) {\textbf{4. Fase Gerak Serentak (\texttt{ask birds [ move ]})}\\Pantulkan arah di tepi arena bila \texttt{boundary-mode = "bounce"}, lalu majukan semua burung sejauh \texttt{speed}.};
+
+  \node[subproc, below=0.45cm of move, xshift=-2.7cm] (metrics) {\textbf{5a. Metrik Tiap Tick}\\Hitung \texttt{polarization} \& \texttt{avg-nnd};\\tiap 10 \textit{tick}, jalankan BFS \texttt{compute-clusters}.};
+
+  \node[subproc, below=0.45cm of move, xshift=2.7cm] (accum) {\textbf{5b. Akumulasi \& \texttt{tick}}\\Jika \texttt{ticks >= warmup-ticks}, simpan sampel\\ke \texttt{sum-*}; naikkan pencacah \texttt{tick}.};
+
+  \draw[->, thick] (setup) -- (topcheck);
+  \draw[->, thick] (topcheck) -- (flock);
+  \draw[->, thick] (flock) -- (move);
+  \draw[->, thick] (move.south -| metrics.north) -- (metrics.north);
+  \draw[->, thick] (metrics) -- (accum);
+  \draw[->, thick] (accum.east) -- ([xshift=0.55cm]flock.east |- accum.east) |- node[pos=0.25, right, align=left, font=\sffamily\scriptsize] {Ulangi\\per \textit{tick}} (topcheck.east);
+\end{tikzpicture}
+\caption{Diagram alir \textit{high-level} siklus eksekusi model \texttt{birds-swarm.nlogox}.}
+\label{fig:alur-high-level}
+\end{figure}
+
+Alur pada Gambar~\ref{fig:alur-high-level} terdiri dari empat tahap kerja utama yang berjalan berurutan:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+\item \textbf{Penyiapan kondisi awal (\texttt{setup}):} model membersihkan simulasi sebelumnya, menggambar langit senja, lalu membangkitkan sejumlah \texttt{population} burung dengan posisi, orientasi, dan variasi kecepatan $\pm 10\%$ di sekitar \texttt{base-speed}. Sebelum \textit{tick} pertama dimulai, model langsung menghitung kondisi tetangga serta metrik dasar agar antarmuka terisi angka awal.
+\item \textbf{Pengambilan keputusan lokal (\texttt{flock}):} seluruh burung terlebih dahulu mengevaluasi lingkungannya tanpa mengubah koordinat. Tiap individu mengumpulkan daftar \texttt{flockmates} sesuai mode interaksi aktif, memprioritaskan aturan menghindar (\texttt{separate}) saat jarak terlalu rapat, atau menyelaraskan haluan (\texttt{align}) sambil merapat ke pusat kelompok (\texttt{cohere}) saat jarak aman, sebelum menambahkan gangguan arah acak (\texttt{noise}).
+\item \textbf{Perpindahan posisi serentak (\texttt{move}):} setelah seluruh orientasi baru terkunci, barulah setiap burung melangkah maju sejauh \texttt{speed}. Pada mode \texttt{bounce}, burung mencerminkan arahnya terlebih dahulu ketika langkah berikutnya menyentuh dinding peta; pada mode \texttt{wrap}, burung melintas mulus ke sisi seberang.
+\item \textbf{Pengukuran kolektif dan pencatatan (\texttt{update-metrics}, \texttt{compute-clusters}, \texttt{accumulate-metrics}):} tiap \textit{tick}, model menghitung keteraturan arah (\texttt{polarization}) dan kerapatan tetangga terdekat (\texttt{avg-nnd}). Setiap 10 \textit{tick}, algoritma BFS memetakan pecahan kluster beserta radius girasinya, sedangkan nilai rata-rata \textit{steady-state} mulai direkam setelah melewati batas \texttt{warmup-ticks}.
+\end{enumerate}
+
+% =====================================================================
+% BAGIAN 2: GAMBARAN ARSITEKTUR MODEL
+% =====================================================================
+\section{Arsitektur Sistem dan Struktur Data}
+
+Model \texttt{birds-swarm.nlogox} dibangun di atas NetLogo~7.0.4 untuk mensimulasikan fenomena \textit{murmuration} burung jalak sebagai sistem kompleks berbasis agen (\textit{Agent-Based Model}). Dunia simulasi berbentuk kisi berukuran $121 \times 81$ \textit{patch} dengan rentang koordinat \texttt{pxcor} $[-60, 60]$ dan \texttt{pycor} $[-40, 40]$. Setiap \textit{patch} dirender sebesar $6{,}6$ piksel pada laju bingkai $30$ fps dengan mode pembaruan \textit{On Ticks} (\texttt{updateMode = 1}).
+
+Seluruh agen berada pada satu \textit{breed} tunggal bernama \texttt{birds} (tunggal: \texttt{bird}) yang memakai bentuk poligon kustom 12 titik (\texttt{bird}) berotasi otomatis mengikuti \texttt{heading}. Tiap individu menyimpan empat atribut internal, sementara kondisi kolektif kawanan dicatat pada dua belas variabel global yang dibagi antara metrik sesaat, akumulator \textit{steady-state}, dan penanda status topologi.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily\small}l l X}
+\toprule
+\normalfont\textbf{Variabel} & \textbf{Cakupan} & \textbf{Peran di Dalam Model} \\
+\midrule
+flockmates & \texttt{birds-own} & Himpunan agen tetangga (\textit{agentset}) yang memengaruhi aturan \textit{align} dan \texttt{cohere}. \\
+nearest-neighbor & \texttt{birds-own} & Referensi ke satu burung terdekat untuk aturan \texttt{separate} dan perhitungan NND. \\
+speed & \texttt{birds-own} & Kecepatan maju individu per \textit{tick}; bernilai $\text{base-speed} \times [0{,}9, 1{,}1)$. \\
+cluster-id & \texttt{birds-own} & Indeks komponen terhubung hasil algoritma BFS (\texttt{-1} sebelum dikunjungi). \\
+\midrule
+polarization & \texttt{globals} & Indeks keteraturan arah terbang seluruh populasi pada rentang $[0, 1]$. \\
+avg-nnd & \texttt{globals} & Rata-rata jarak ke tetangga terdekat (\textit{Nearest Neighbor Distance}). \\
+n-clusters & \texttt{globals} & Jumlah kluster aktif berdasar ambang jarak \texttt{cluster-radius}. \\
+largest-cluster-fraction & \texttt{globals} & Rasio jumlah anggota kluster terbesar terhadap total populasi. \\
+largest-cluster-id & \texttt{globals} & ID kluster berukuran maksimum untuk mempertahankan warna gelap saat recoloring. \\
+group-spread & \texttt{globals} & Radius girasi ($R_g$) milik kluster terbesar sebagai ukuran sebaran spasial. \\
+sum-*, n-samples, n-cluster-samples & \texttt{globals} & Akumulator penjumlahan dan pencacah sampel setelah melewati \texttt{warmup-ticks}. \\
+applied-boundary & \texttt{globals} & Menyimpan nilai \texttt{boundary-mode} terakhir guna mendeteksi perubahan \textit{live}. \\
+\bottomrule
+\end{tabularx}
+\caption{Pemetaan atribut agen (\texttt{birds-own}) dan variabel global (\texttt{globals}).}
+\label{tab:struktur-data}
+\end{table}
+
+\section{Inisialisasi Dunia dan Alur Siklus \texttt{go}}
+
+Prosedur \texttt{setup} menyiapkan seluruh lingkungan dari kondisi bersih sebelum simulasi berjalan. Urutan pemanggilan prosedur di dalamnya memastikan tidak ada variabel bernilai kosong pada \textit{tick} ke-0:
+
+\begin{snippet}{Prosedur Inisialisasi dan Visualisasi Latar (setup, draw-sky, bird-color)}
+to setup
+  clear-all
+  apply-boundary
+  set-default-shape birds "bird"
+  draw-sky
+  create-birds population [
+    setxy random-xcor random-ycor
+    set heading random-float 360
+    set speed base-speed * (0.9 + random-float 0.2)
+    set size 1.5
+    set color bird-color
+    set cluster-id -1
+    set flockmates no-turtles
+    set nearest-neighbor nobody
+  ]
+  ask birds [ find-flockmates ]
+  reset-metrics
+  update-metrics
+  compute-clusters
+  reset-ticks
+end
+
+to draw-sky
+  ask patches [
+    let t (pycor - min-pycor) / (max-pycor - min-pycor)
+    set pcolor (list (235 - 95 * t) (195 - 15 * t) (165 + 50 * t))
+  ]
+end
+\end{snippet}
+
+Pada \texttt{draw-sky}, parameter vertikal $t \in [0, 1]$ menginterpolasi warna RGB dari horizon bawah $(235, 195, 165)$ menuju puncak langit $(140, 180, 215)$ sehingga siluet burung gelap \texttt{[25 25 35]} terlihat kontras menyerupai langit senja. Sementara itu, pemberian kecepatan \texttt{base-speed * (0.9 + random-float 0.2)} sengaja menciptakan heterogenitas $\pm 10\%$ antarindividu agar kawanan tidak bergerak kaku seperti satu blok solid.
+
+Pada setiap iterasi \texttt{go}, eksekusi agen dipecah menjadi dua fase terpisah, disusul pembaruan metrik dan pencatatan akumulator:
+
+\begin{snippet}{Siklus Utama per Tick (go)}
+to go
+  if boundary-mode != applied-boundary [ apply-boundary ]
+  ask birds [ flock ]
+  ask birds [ move ]
+  update-metrics
+  if ticks mod 10 = 0 [ compute-clusters ]
+  accumulate-metrics
+  tick
+end
+\end{snippet}
+
+\begin{demobox}{Poin Penting Saat Demo: Mengapa \texttt{flock} dan \texttt{move} Dipisah?}
+Di NetLogo, perintah \texttt{ask birds [...]} mengiterasi agen dalam urutan acak setiap \textit{tick}. Jika seekor burung langsung memanggil \texttt{fd speed} setelah menghitung belokan di dalam blok yang sama, burung berikutnya akan membaca posisi baru yang sudah bergeser, bukan keadaan serentak pada awal \textit{tick}. Memisahkan \texttt{ask birds [ flock ]} dan \texttt{ask birds [ move ]} menjamin pembaruan arah bersifat sinkron: seluruh burung menentukan orientasi baru dari kondisi spasial yang sama sebelum melangkah maju bersamaan.
+\end{demobox}
+
+Selain pemisahan fase gerak, perhatikan dua optimasi dan fitur interaktif pada \texttt{go}:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+\item \textbf{Sinkronisasi batas dunia secara langsung}: pemeriksaan \texttt{boundary-mode != applied-boundary} memungkinkan pengguna mengganti mode \texttt{wrap} dan \texttt{bounce} lewat \textit{chooser} tanpa menekan \texttt{setup} ulang.
+\item \textbf{Pencacahan kluster periodik}: \texttt{compute-clusters} hanya dieksekusi saat \texttt{ticks mod 10 = 0} karena pencarian komponen terhubung berbasis BFS membutuhkan inspeksi jarak antaragen di seluruh populasi. Menjalankan BFS setiap 10 \textit{tick} menjaga laju animasi tetap mulus pada populasi besar hingga 1000 ekor.
+\end{enumerate}
+
+% =====================================================================
+% BAGIAN 3: LOGIKA PERILAKU & BATAS DUNIA
+% =====================================================================
+\section{Pemilihan Tetangga dan Penanganan Batas Dunia}
+
+Mekanisme pencarian tetangga pada prosedur \texttt{find-flockmates} menentukan bagaimana kawanan berinteraksi secara metrik maupun topologis:
+
+\begin{snippet}{Pencarian Tetangga (find-flockmates) dan Pengaturan Batas Dunia}
+to apply-boundary
+  set-topology (boundary-mode = "wrap") (boundary-mode = "wrap")
+  set applied-boundary boundary-mode
+end
+
+to move
+  if boundary-mode = "bounce" [ bounce ]
+  fd speed
+end
+
+to bounce
+  let nx xcor + dx * speed
+  let ny ycor + dy * speed
+  if nx > max-pxcor or nx < min-pxcor [ set heading (- heading) ]
+  if ny > max-pycor or ny < min-pycor [ set heading (180 - heading) ]
+end
+
+to find-flockmates
+  let candidates other birds in-radius (max (list vision max-perception))
+  set nearest-neighbor min-one-of candidates [ distance myself ]
+  ifelse neighbor-mode = "topological"
+    [ set flockmates min-n-of (min (list k-neighbors count candidates)) candidates [ distance myself ] ]
+    [ set flockmates candidates with [ distance myself <= vision ] ]
+end
+\end{snippet}
+
+Implementasi \texttt{find-flockmates} mengatur cara kerja perbedaan mode \texttt{metric} dan \texttt{topological} sekaligus mencegah galat waktu jalan (\textit{runtime error}):
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt,topsep=2pt]
+\item \textbf{Satu pemanggilan \texttt{in-radius}}: kandidat awal dicari dengan radius \texttt{max (list vision max-perception)}. Cara ini menghindari pemindaian jarak berulang dan sekaligus mengisi \texttt{nearest-neighbor} untuk kebutuhan \texttt{separate} dan NND.
+\item \textbf{Pengaman jumlah kandidat topologis}: fungsi \texttt{min-n-of} di NetLogo melempar galat bila diminta mengambil $k$ elemen dari himpunan yang ukurannya lebih kecil dari $k$. Ekspresi \texttt{min (list k-neighbors count candidates)} mencegah galat tersebut ketika seekor burung berada di pinggiran kawanan atau ketika \texttt{k-neighbors} disetel tinggi (misalnya 20) di area yang sepi.
+\item \textbf{Konsistensi topologi saat memantul}: perintah \texttt{set-topology (boundary-mode = "wrap") (boundary-mode = "wrap")} langsung mengubah sifat ruang NetLogo. Ketika \texttt{boundary-mode} bernilai \texttt{"bounce"}, pembungkusan sumbu $x$ dan $y$ dimatikan sehingga fungsi \texttt{in-radius} dan \texttt{distance} tidak menembus dinding tepi peta. Selanjutnya, prosedur \texttt{bounce} menghitung koordinat langkah berikutnya $(n_x, n_y)$ terlebih dahulu sebelum \texttt{fd speed}; tumbukan terhadap dinding vertikal membalik tanda sudut (\texttt{- heading}), sedangkan tumbukan terhadap dinding horizontal mencerminkan sudut terhadap sumbu mendatar (\texttt{180 - heading}).
+\end{itemize}
+
+\section{Aturan Gerak \textit{Boids} dan Matematika Vektor}
+
+Prosedur \texttt{flock} mengeksekusi prioritas aturan gerak lokal yang diadaptasi dari Reynolds (1987). Jika jarak ke \texttt{nearest-neighbor} berada di bawah \texttt{minimum-separation}, burung hanya menjalankan \texttt{separate}; jika jarak aman terpenuhi dan \texttt{flockmates} tidak kosong, burung menjalankan \texttt{align} lalu \texttt{cohere}. Setelah itu, gangguan acak $\mathcal{N}(0, \texttt{noise}^2)$ ditambahkan pada orientasi akhir.
+
+\begin{snippet}{Aturan Separation, Alignment, Cohesion, dan Pembatas Sudut Belok}
+to flock
+  find-flockmates
+  ifelse nearest-neighbor != nobody and distance nearest-neighbor < minimum-separation
+    [ separate ]
+    [ if any? flockmates [ align cohere ] ]
+  if noise > 0 [ rt random-normal 0 noise ]
+end
+
+to separate
+  if distance nearest-neighbor > 0 [
+    turn-towards (towards nearest-neighbor + 180) max-separate-turn
+  ]
+end
+
+to align
+  turn-towards average-flockmate-heading max-align-turn
+end
+
+to-report average-flockmate-heading
+  let x-component sum [ dx ] of flockmates
+  let y-component sum [ dy ] of flockmates
+  ifelse x-component = 0 and y-component = 0
+    [ report heading ]
+    [ report atan x-component y-component ]
+end
+
+to cohere
+  let visible flockmates with [ distance myself > 0 ]
+  if any? visible [
+    let x-component mean [ sin (towards myself + 180) ] of visible
+    let y-component mean [ cos (towards myself + 180) ] of visible
+    if x-component != 0 or y-component != 0 [
+      turn-towards (atan x-component y-component) max-cohere-turn
+    ]
+  ]
+end
+
+to turn-towards [ new-heading max-turn ]
+  turn-at-most (subtract-headings new-heading heading) max-turn
+end
+
+to turn-at-most [ turn max-turn ]
+  ifelse abs turn > max-turn
+    [ ifelse turn > 0 [ rt max-turn ] [ lt max-turn ] ]
+    [ rt turn ]
+end
+\end{snippet}
+
+Penjelasan matematis pada tiap prosedur gerak di atas bekerja sebagai berikut:
+\begin{enumerate}[leftmargin=1.5em,itemsep=3pt,topsep=2pt]
+\item \textbf{Konvensi sudut NetLogo}: sudut $0^\circ$ mengarah ke utara (sumbu $+y$) dan bertambah searah jarum jam, sehingga komponen vektor satuan suatu orientasi $\theta$ adalah $(\text{dx}, \text{dy}) = (\sin\theta, \cos\theta)$. Oleh sebab itu, fungsi \texttt{atan x-component y-component} di NetLogo langsung mengembalikan sudut \textit{heading} dalam derajat tanpa perlu konversi kuadran manual.
+\item \textbf{Pengaman jarak nol pada \texttt{separate} dan \texttt{cohere}}: primitif \texttt{towards} di NetLogo memicu \textit{runtime error} apabila posisi agen target berimpit persis dengan pemanggil ($\text{distance} = 0$). Kedua prosedur menyaring kondisi tersebut dengan \texttt{distance > 0}.
+\item \textbf{Mengapa \texttt{cohere} menulis \texttt{towards myself + 180}}: di dalam blok \texttt{[ ... ] of visible}, konteks agen aktif (\texttt{self}) adalah masing-masing tetangga, sedangkan agen pemanggil prosedur \texttt{cohere} diakses lewat \texttt{myself}. Ekspresi \texttt{towards myself} menghasilkan sudut dari tetangga menuju burung pemanggil; menambahkan $180^\circ$ membalik vektor itu sehingga menunjuk dari burung pemanggil ke tetangga. Merata-ratakan vektor satuan $(\sin, \cos)$ lalu memanggil \texttt{atan} menghasilkan arah sentroid sudut menuju gerombolan tetangga, bebas dari masalah diskontinuitas $0^\circ / 360^\circ$.
+\item \textbf{Penjepitan belokan (\textit{angular clamping})}: fungsi \texttt{subtract-headings new-heading heading} menghitung selisih sudut terpendek pada selang $[-180^\circ, 180^\circ]$. Prosedur \texttt{turn-at-most} memastikan perubahan arah tidak pernah melampaui \texttt{max-turn} pada satu \textit{tick}, sehingga lintasan kawanan melengkung mulus alih-alih berbalik patah.
+\end{enumerate}
+
+% =====================================================================
+% BAGIAN 4: METRIK & ALGORITMA KLUSTER
+% =====================================================================
+\section{Metrik Evaluasi, BFS Kluster, dan Geometri Torus}
+
+Model menghitung lima ukuran kuantitatif untuk memantau fase transisi dari gerak acak menjadi gerak kolektif. Pada \texttt{update-metrics}, polarisasi dan NND dihitung setiap \textit{tick} berdasarkan rumus:
+\[
+\text{polarization} = \sqrt{\left(\frac{1}{N}\sum_{i=1}^{N} \text{dx}_i\right)^2 + \left(\frac{1}{N}\sum_{i=1}^{N} \text{dy}_i\right)^2}, \qquad
+\text{avg-nnd} = \frac{1}{|P|}\sum_{i \in P} d(i, \text{nearest-neighbor}_i)
+\]
+di mana $P$ adalah himpunan burung yang memiliki minimal satu tetangga dalam jangkauan pencarian (\texttt{nearest-neighbor != nobody}).
+
+\subsection*{Deteksi Kluster via Breadth-First Search (\texttt{compute-clusters})}
+Dua burung dianggap berada dalam satu kluster apabila terhubung oleh rantai jarak antarindividu $\le$ \texttt{cluster-radius}. Prosedur \texttt{compute-clusters} mereset seluruh \texttt{cluster-id} ke \texttt{-1}, lalu melakukan ekspansi lapis demi lapis (\textit{frontier}) mirip algoritma BFS pada graf tak berarah. Setiap komponen yang selesai ditelusuri dicatat ukurannya ke daftar \texttt{sizes}. Dari daftar tersebut, model mencari komponen terbesar (\texttt{biggest = max sizes}), menghitung fraksi populasi \texttt{biggest / count birds}, dan mewarnai kluster selain kluster utama memakai palet \texttt{base-colors} jika \texttt{color-by-cluster?} aktif.
+
+\subsection*{Radius Girasi dan Rata-Rata Melingkar (\texttt{spread-of}, \texttt{circular-mean})}
+
+\begin{snippet}{Perhitungan Radius Girasi pada Dunia Terbatas dan Torus}
+to-report spread-of [ group ]
+  if count group < 2 [ report 0 ]
+  if boundary-mode != "wrap" [
+    let gx mean [ xcor ] of group
+    let gy mean [ ycor ] of group
+    report sqrt mean [ (distancexy gx gy) ^ 2 ] of group
+  ]
+  let cx circular-mean [ xcor ] of group (min-pxcor - 0.5) world-width
+  let cy circular-mean [ ycor ] of group (min-pycor - 0.5) world-height
+  report sqrt mean [ (distancexy cx cy) ^ 2 ] of group
+end
+
+to-report circular-mean [ values lo span ]
+  let angles map [ v -> 360 * (v - lo) / span ] values
+  let s mean map [ a -> sin a ] angles
+  let c mean map [ a -> cos a ] angles
+  if s = 0 and c = 0 [ report lo + span / 2 ]
+  report lo + span * (atan s c) / 360
+end
+\end{snippet}
+
+Bagian ini sering luput diperhatikan namun penting secara matematis. Pada mode \texttt{bounce}, pusat massa kluster $(g_x, g_y)$ cukup diambil dari rata-rata aritmetika koordinat $x$ dan $y$. Sebaliknya, pada mode \texttt{wrap} (torus), sebuah kawanan yang sedang melintasi tepi kiri ($x \approx -60$) dan tepi kanan ($x \approx +60$) akan menghasilkan rata-rata aritmetika palsu di tengah peta ($x \approx 0$). Untuk mencegah distorsi tersebut, \texttt{circular-mean} memetakan rentang koordinat $[lo, lo + \text{span}]$ ke lingkaran sudut $[0^\circ, 360^\circ)$, menghitung rata-rata proyeksi $(\sin, \cos)$, lalu mengonversinya kembali ke posisi koordinat sebenarnya dengan \texttt{atan s c}. Batas bawah \texttt{min-pxcor - 0.5} dipakai karena tepi luar \textit{patch} paling kiri di NetLogo berada pada \texttt{-60.5} dan lebar total \texttt{world-width} adalah $121$.
+
+\subsection*{Akumulasi \textit{Steady-State} dan Reporter \texttt{BehaviorSpace}}
+Prosedur \texttt{accumulate-metrics} hanya menambahkan nilai metrik ke variabel \texttt{sum-*} apabila \texttt{ticks >= warmup-ticks}. Tujuannya adalah membuang periode transien awal ketika burung masih menyebar acak. Selama fase pemanasan belum selesai (\texttt{n-samples = 0}), seluruh reporter \texttt{mean-*} mengembalikan nilai sesaat melalui \texttt{ifelse-value}, sehingga monitor antarmuka tidak menampilkan pembagian nol atau angka kosong.
+
+% =====================================================================
+% BAGIAN 5: ANTARMUKA, EKSPERIMEN, & PANDUAN DEMO
+% =====================================================================
+\section{Antarmuka, Eksperimen BehaviorSpace, dan Skenario Demo}
+
+Selain tampilan simulasi dan 15 kontrol parameter, antarmuka NetLogo menampilkan 10 kotak monitor (baris atas untuk nilai instan, baris bawah untuk rata-rata pasca-\textit{warm-up}) serta 4 grafik deret waktu: \textit{Polarisasi}, \textit{Rata-rata NND}, \textit{Jumlah kluster}, dan \textit{Fraksi kluster terbesar}. Di dalam berkas XML model sudah tertanam empat skenario uji otomatis pada menu \textbf{Tools $\rightarrow$ BehaviorSpace}:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily\small}l >{\raggedright\arraybackslash}p{4.4cm} r r X}
+\toprule
+\normalfont\textbf{Eksperimen} & \textbf{Parameter Berubah} & \textbf{Repetisi} & \textbf{Total Run} & \textbf{Tujuan Pengujian} \\
+\midrule
+uji-cepat & \texttt{neighbor-mode}, \texttt{boundary-mode} & $1$ & $4$ & Verifikasi cepat ($300$ \textit{tick}, \texttt{warmup = 200}) bahwa semua mode bebas galat. \\
+noise-sweep & \texttt{noise} ($0..30$, step $2$) $\times$ 2 mode & $10$ & $320$ & Mengamati transisi fase teratur $\to$ acak pada mode metrik dan topologis. \\
+density-robustness & \texttt{population} ($100, 200, 400, 700, 1000$) $\times$ 2 mode & $10$ & $100$ & Menguji ketahanan kohesi topologis dibanding metrik saat kerapatan berubah. \\
+k-sweep & \texttt{k-neighbors} ($1..15$, step $1$) & $10$ & $150$ & Mencari nilai $k$ minimum agar kawanan topologis tetap kohesif (\texttt{boundary = wrap}). \\
+\bottomrule
+\end{tabularx}
+\caption{Daftar eksperimen BehaviorSpace yang tersimpan di \texttt{birds-swarm.nlogox}.}
+\label{tab:behaviorspace}
+\end{table}
+
+\subsection*{Skenario Demonstrasi Langsung yang Disarankan}
+Saat mempresentasikan model di NetLogo besok, jalankan urutan langkah berikut agar konsep sistem kompleks dan pengaruh parameter terlihat jelas dalam waktu singkat:
+\begin{enumerate}[leftmargin=1.5em,itemsep=3pt,topsep=2pt]
+\item \textbf{Pembentukan formasi awal}: tekan \texttt{setup} lalu \texttt{go} pada pengaturan bawaan (\texttt{population = 400}, \texttt{topological}, \texttt{k-neighbors = 7}, \texttt{boundary-mode = bounce}). Tunjukkan grafik \textit{Rata-rata NND} dan \textit{Jumlah kluster} yang turun drastis pada 150 \textit{tick} pertama sebagai bukti \textit{self-organization} tanpa pemimpin.
+\item \textbf{Dampak batas dinding vs torus secara \textit{live}}: tunjukkan osilasi grafik \textit{Polarisasi} saat kawanan memantul di dinding (\texttt{bounce}), lalu ubah \texttt{boundary-mode} ke \texttt{wrap} tanpa menekan \texttt{setup}. Kawanan langsung meluncur menembus tepi dan polarisasi naik stabil mendekati $1{,}0$.
+\item \textbf{Visualisasi kluster BFS}: aktifkan \textit{switch} \texttt{color-by-cluster?}. Kluster terbesar tetap gelap, sedangkan burung di pinggiran berubah warna sesuai hasil \texttt{compute-clusters}.
+\item \textbf{Transisi fase akibat \textit{noise}}: geser slider \texttt{noise} naik perlahan dari $2{,}0^\circ$ ke $15^\circ$--$25^\circ$. Amati bagaimana polarisasi runtuh ke arah nol dan jumlah kluster kembali melonjak karena gangguan acak mengalahkan \textit{alignment}.
+\end{enumerate}
+
+\subsection*{Antisipasi Pertanyaan Penguji Saat Demonstrasi}
+\begin{demobox}{Ringkasan Tanya-Jawab Teknis untuk Presentasi}
+\begin{itemize}[leftmargin=1.2em,itemsep=3pt,topsep=2pt]
+\item \textbf{Mengapa pada tangkapan layar hasil (\texttt{ticks = 881}), nilai \texttt{polarisasi} hanya $0{,}298$ padahal kawanan menyatu ($96{,}2\%$)?} Karena simulasi berjalan pada \texttt{boundary-mode = bounce} dan pada \textit{tick} 881 kawanan besar sedang menabrak sudut kanan atas. Burung barisan depan sudah memantul berbalik arah sementara barisan belakang masih mengarah ke dinding, sehingga penjumlahan vektor arah saling melemahkan sesaat.
+\item \textbf{Mengapa nilai \texttt{mean polarisasi} dan seluruh baris \texttt{mean-*} identik dengan nilai sesaat di \texttt{ticks = 881}?} Karena parameter \texttt{warmup-ticks} bernilai $1000$. Selama \texttt{ticks < 1000}, \texttt{n-samples} masih $0$ sehingga reporter \texttt{mean-*} mengembalikan nilai instan.
+\item \textbf{Apa bedanya mode \texttt{metric} dan \texttt{topological} pada kode?} Pada \texttt{metric}, burung mengikuti semua tetangga dalam radius \texttt{vision}; pada \texttt{topological}, burung hanya mengambil maksimal \texttt{k-neighbors} tetangga terdekat dalam jangkauan \texttt{max-perception}, sesuai temuan Ballerini et al. (2008) pada burung jalak nyata ($k \approx 6$--$7$).
+\item \textbf{Bagaimana mencegah kawanan saling menabrak atau berputar patah?} \texttt{minimum-separation} memicu prioritas aturan \texttt{separate} menjauhi tetangga terdekat, sementara \texttt{turn-at-most} membatasi sudut belok maksimum per \textit{tick} (\texttt{max-separate-turn}, \texttt{max-align-turn}, \texttt{max-cohere-turn}).
+\end{itemize}
+\end{demobox}
+
+\end{document}
